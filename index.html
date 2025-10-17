@@ -16,19 +16,24 @@
     const app = initializeApp(firebaseConfig);
     const db = getFirestore(app);
 
-    const deviceId = "phone1"; // give each phone a unique id
-
+    const deviceId = "phone1";
     const status = document.getElementById("status");
     const coords = document.getElementById("coords");
+    const timeEl = document.getElementById("time");
+
+    let latestLat = null;
+    let latestLon = null;
 
     async function updateLocation(lat, lon) {
+      const now = new Date();
       try {
         await setDoc(doc(db, "device_locations", deviceId), {
           latitude: lat,
           longitude: lon,
-          timestamp: new Date()
+          timestamp: now
         });
         status.textContent = "✅ Location updated to Firestore";
+        timeEl.textContent = "🕒 Last update: " + now.toLocaleTimeString();
       } catch (err) {
         status.textContent = "❌ Failed to update Firestore: " + err;
       }
@@ -40,17 +45,25 @@
         return;
       }
 
+      // Subscribe once; browser asks permission only once
       navigator.geolocation.watchPosition(
         (pos) => {
-          const { latitude, longitude } = pos.coords;
-          coords.textContent = `Lat: ${latitude.toFixed(6)}, Lon: ${longitude.toFixed(6)}`;
-          updateLocation(latitude, longitude);
+          latestLat = pos.coords.latitude;
+          latestLon = pos.coords.longitude;
+          coords.textContent = `Lat: ${latestLat.toFixed(6)}, Lon: ${latestLon.toFixed(6)}`;
         },
         (err) => {
           status.textContent = "⚠️ GPS Error: " + err.message;
         },
-        { enableHighAccuracy: true, maximumAge: 2000, timeout: 5000 }
+        { enableHighAccuracy: true, maximumAge: 0, timeout: 10000 }
       );
+
+      // Save to Firestore every 5 seconds using latest data
+      setInterval(() => {
+        if (latestLat && latestLon) {
+          updateLocation(latestLat, latestLon);
+        }
+      }, 5000);
     }
 
     window.onload = () => {
@@ -63,6 +76,6 @@
   <h2>📍 Tracker Active</h2>
   <p id="status">Initializing...</p>
   <p id="coords">Waiting for GPS...</p>
+  <p id="time">🕒 Waiting for first update...</p>
 </body>
 </html>
-
