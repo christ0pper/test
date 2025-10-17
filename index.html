@@ -7,6 +7,7 @@
     import { initializeApp } from "https://www.gstatic.com/firebasejs/11.0.1/firebase-app.js";
     import { getFirestore, doc, setDoc } from "https://www.gstatic.com/firebasejs/11.0.1/firebase-firestore.js";
 
+    // --- Firebase setup ---
     const firebaseConfig = {
       apiKey: "AIzaSyDPpAZ0SCckxwOBafTm81ng5DRVg_4WTJI",
       authDomain: "twodevice-d1964.firebaseapp.com",
@@ -16,36 +17,37 @@
     const app = initializeApp(firebaseConfig);
     const db = getFirestore(app);
 
-    const deviceId = "phone1";
-    const status = document.getElementById("status");
-    const coords = document.getElementById("coords");
-    const timeEl = document.getElementById("time");
-
+    // --- Tracking logic ---
     let latestLat = null;
     let latestLon = null;
 
     async function updateLocation(lat, lon) {
       const now = new Date();
       try {
-        await setDoc(doc(db, "device_locations", deviceId), {
-          latitude: lat,
-          longitude: lon,
-          timestamp: now
-        });
-        status.textContent = "✅ Location updated to Firestore";
-        timeEl.textContent = "🕒 Last update: " + now.toLocaleTimeString();
+        await setDoc(
+          doc(db, "devices", "test-device", "location", "test-doc"),
+          {
+            latitude: lat,
+            longitude: lon,
+            timestamp: now
+          }
+        );
+        document.getElementById("status").textContent = "✅ Location updated to Firestore";
+        document.getElementById("time").textContent = "🕒 Last update: " + now.toLocaleTimeString();
       } catch (err) {
-        status.textContent = "❌ Failed to update Firestore: " + err;
+        document.getElementById("status").textContent = "❌ Failed to update Firestore: " + err;
       }
     }
 
     function startTracking() {
+      const status = document.getElementById("status");
+      const coords = document.getElementById("coords");
+
       if (!navigator.geolocation) {
-        status.textContent = "Geolocation not supported";
+        status.textContent = "Geolocation not supported by this browser.";
         return;
       }
 
-      // Subscribe once; browser asks permission only once
       navigator.geolocation.watchPosition(
         (pos) => {
           latestLat = pos.coords.latitude;
@@ -58,7 +60,6 @@
         { enableHighAccuracy: true, maximumAge: 0, timeout: 10000 }
       );
 
-      // Save to Firestore every 5 seconds using latest data
       setInterval(() => {
         if (latestLat && latestLon) {
           updateLocation(latestLat, latestLon);
@@ -67,13 +68,13 @@
     }
 
     window.onload = () => {
-      status.textContent = "Requesting GPS access...";
+      document.getElementById("status").textContent = "Requesting GPS access...";
       startTracking();
     };
   </script>
 </head>
 <body style="font-family: sans-serif; padding: 20px;">
-  <h2>📍 Tracker Active</h2>
+  <h2>📍 GPS Tracker Active</h2>
   <p id="status">Initializing...</p>
   <p id="coords">Waiting for GPS...</p>
   <p id="time">🕒 Waiting for first update...</p>
